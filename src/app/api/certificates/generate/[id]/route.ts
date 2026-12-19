@@ -178,7 +178,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       color: gold,
     });
 
-    const desc3 = 'analysis \u2014 with hands-on exposure to real EPC and Oil & Gas project scenarios.';
+    const desc3 = 'analysis \u2014 with hands-on exposure to real EPC, Infrastructure, and Oil & Gas project scenarios.';
     page.drawText(desc3, {
       x: centerX(desc3, helvetica, descSize, 0, pageWidth),
       y: 311,
@@ -190,7 +190,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     // ── 7. Pill badges text (inside the 3 navy pills) ──
     const pillSize = 7.5;
     const pillY = 258;
-    const pill1Text = 'EPC FOCUSED';
+    const pill1Text = 'EPC & INFRASTRUCTURE';
     page.drawText(pill1Text, {
       x: centerX(pill1Text, helveticaBold, pillSize, 248, 132),
       y: pillY,
