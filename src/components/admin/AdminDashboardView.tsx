@@ -6,12 +6,29 @@ import { CourseManager } from './CourseManager';
 import { StudentManager } from './StudentManager';
 import { DeleteButton } from '@/components/DeleteButton';
 import { issueCertificate, adminLogout } from '@/app/actions/admin';
-import { Video, Users, Award, LogOut, ExternalLink, ShieldCheck } from 'lucide-react';
+import { formatPriceInr } from '@/lib/utils';
+import { Video, Users, Award, LogOut, ExternalLink, CreditCard } from 'lucide-react';
+
+interface PaymentRecord {
+  id: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  verifiedVia: string | null;
+  failureReason: string | null;
+  paidAt: Date | null;
+  createdAt: Date;
+  user: { name: string | null; email: string };
+  course: { title: string; slug: string };
+}
 
 interface AdminDashboardViewProps {
   courses: any[];
   students: any[];
   certificates: any[];
+  payments: PaymentRecord[];
   adminEmail: string;
 }
 
@@ -19,9 +36,10 @@ export function AdminDashboardView({
   courses,
   students,
   certificates,
+  payments,
   adminEmail,
 }: AdminDashboardViewProps) {
-  const [activeTab, setActiveTab] = useState<'courses' | 'students' | 'certificates'>('courses');
+  const [activeTab, setActiveTab] = useState<'courses' | 'students' | 'payments' | 'certificates'>('courses');
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-16">
@@ -94,6 +112,18 @@ export function AdminDashboardView({
           </button>
 
           <button
+            onClick={() => setActiveTab('payments')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeTab === 'payments'
+                ? 'bg-primary text-background shadow-md shadow-primary/20'
+                : 'bg-card text-muted hover:text-foreground border border-border'
+            }`}
+          >
+            <CreditCard size={15} />
+            <span>Payments ({payments.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('certificates')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'certificates'
@@ -115,6 +145,97 @@ export function AdminDashboardView({
             students={students}
             courses={courses.map((c) => ({ id: c.id, title: c.title }))}
           />
+        )}
+
+        {/* Tab 3: Razorpay Payments */}
+        {activeTab === 'payments' && (
+          <div className="bg-card p-6 rounded-2xl border border-border shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+              <div>
+                <h2 className="text-base font-heading font-bold text-foreground">
+                  Razorpay Payment Transactions ({payments.length})
+                </h2>
+                <p className="text-xs text-muted">
+                  Cryptographically verified Razorpay orders, captures, and webhook settlements.
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted">
+                    <th className="py-3 px-4">Student</th>
+                    <th className="py-3 px-4">Course</th>
+                    <th className="py-3 px-4">Amount</th>
+                    <th className="py-3 px-4">Razorpay IDs</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {payments.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-muted">
+                        No Razorpay payments recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    payments.map((payment) => {
+                      const statusBadge =
+                        payment.status === 'CAPTURED'
+                          ? 'bg-green-500/10 text-green-400 border-green-500/30'
+                          : payment.status === 'FAILED'
+                            ? 'bg-red-500/10 text-red-400 border-red-500/30'
+                            : payment.status === 'REFUNDED'
+                              ? 'bg-zinc-500/10 text-zinc-300 border-zinc-500/30'
+                              : 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+
+                      return (
+                        <tr key={payment.id} className="hover:bg-secondary/20">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-foreground">
+                              {payment.user.name || 'Student'}
+                            </div>
+                            <div className="text-[11px] text-muted font-mono">{payment.user.email}</div>
+                          </td>
+                          <td className="py-3 px-4 text-foreground font-medium">
+                            {payment.course.title}
+                          </td>
+                          <td className="py-3 px-4 font-mono font-bold text-primary">
+                            {formatPriceInr(payment.amount)}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-[11px] text-muted">
+                            <div>Order: {payment.razorpayOrderId}</div>
+                            {payment.razorpayPaymentId && (
+                              <div className="text-foreground/80">Pay: {payment.razorpayPaymentId}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge}`}
+                            >
+                              {payment.status}
+                            </span>
+                            {payment.verifiedVia && (
+                              <div className="text-[10px] text-muted mt-0.5">{payment.verifiedVia}</div>
+                            )}
+                            {payment.failureReason && (
+                              <div className="text-[10px] text-red-400 mt-0.5 max-w-[180px] truncate">
+                                {payment.failureReason}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right text-muted">
+                            {new Date(payment.paidAt || payment.createdAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         )}
 
         {/* Tab 3: Certificates */}

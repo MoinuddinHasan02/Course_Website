@@ -53,6 +53,8 @@ async function main() {
       description: 'Comprehensive project planning, CPM scheduling, cost loading, earned value analysis, and delay claim reporting for Oil & Gas and EPC projects.',
       level: 'Advanced / Professional',
       duration: '45 Days (30 Hours)',
+      priceInPaise: 499900,
+      currency: 'INR',
       published: true,
       order: 1,
     },

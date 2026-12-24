@@ -18,14 +18,21 @@ export function CTA() {
           </p>
 
           <div className="flex flex-col sm:flex-row gap-6 justify-center">
+            <Link
+              href="/enroll"
+              className="px-10 py-5 bg-primary text-background font-black rounded-2xl hover:bg-accent transition-all flex items-center justify-center gap-3 text-xl shadow-2xl"
+            >
+              <span>Enroll Now & Pay Online</span>
+              <ArrowRight size={22} />
+            </Link>
             <a
               href="https://wa.me/917829449074"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-10 py-5 bg-primary text-background font-black rounded-2xl hover:bg-accent transition-all flex items-center justify-center gap-3 text-xl shadow-2xl"
+              className="px-8 py-5 bg-secondary/80 border border-border text-foreground font-bold rounded-2xl hover:bg-secondary transition-all flex items-center justify-center gap-3 text-lg"
             >
-              <MessageCircle size={24} />
-              Message Now to Join
+              <MessageCircle size={22} className="text-primary" />
+              <span>WhatsApp Inquiries</span>
             </a>
           </div>
           

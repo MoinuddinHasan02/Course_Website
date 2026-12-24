@@ -20,8 +20,8 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Protect Student portal routes
-  if (pathname.startsWith('/student')) {
+  // Protect Student portal & Payment receipt routes
+  if (pathname.startsWith('/student') || pathname.startsWith('/payment')) {
     if (!session) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
@@ -44,5 +44,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/student/:path*', '/login'],
+  matcher: ['/admin/:path*', '/student/:path*', '/payment/:path*', '/login'],
 };

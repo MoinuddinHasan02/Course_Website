@@ -1,19 +1,26 @@
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { ClassroomPlayer } from '@/components/ClassroomPlayer';
+import { RazorpayCheckoutButton } from '@/components/RazorpayCheckoutButton';
+import { RazorpayMePaymentBox } from '@/components/RazorpayMePaymentBox';
+import { isRazorpayApiConfigured } from '@/lib/razorpay';
+import { formatPriceInr } from '@/lib/utils';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Lock, MessageCircle, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lock, ShieldAlert } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ enrolled?: string }>;
 }
 
-export default async function StudentCoursePage({ params }: PageProps) {
+export default async function StudentCoursePage({ params, searchParams }: PageProps) {
   const session = await requireAuth();
   const { slug } = await params;
+  const { enrolled } = await searchParams;
+  const apiCheckoutEnabled = isRazorpayApiConfigured();
 
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -54,12 +61,22 @@ export default async function StudentCoursePage({ params }: PageProps) {
 
       <main className="max-w-7xl mx-auto px-6">
         {isAuthorized ? (
-          <ClassroomPlayer
-            courseTitle={course.title}
-            courseSlug={course.slug}
-            videos={course.videos}
-            studentEmail={session.email}
-          />
+          <>
+            {enrolled === '1' && (
+              <div className="mb-6 p-4 rounded-2xl bg-green-500/10 border border-green-500/30 text-green-300 text-xs flex items-center gap-2.5">
+                <CheckCircle2 size={18} className="text-green-400 shrink-0" />
+                <span>
+                  Payment verified successfully! Welcome to <strong>{course.title}</strong>. All lectures are now unlocked.
+                </span>
+              </div>
+            )}
+            <ClassroomPlayer
+              courseTitle={course.title}
+              courseSlug={course.slug}
+              videos={course.videos}
+              studentEmail={session.email}
+            />
+          </>
         ) : (
           <div className="max-w-lg mx-auto mt-12 p-8 rounded-3xl bg-card border border-border text-center shadow-xl">
             <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 mx-auto flex items-center justify-center mb-4">
@@ -71,24 +88,28 @@ export default async function StudentCoursePage({ params }: PageProps) {
             </h1>
 
             <p className="text-sm text-muted mb-6 leading-relaxed">
-              You are signed in as <strong>{session.email}</strong>, but access to{' '}
-              <span className="text-foreground font-semibold">{course.title}</span> has not been enabled by the administrator yet.
+              You are signed in as <strong>{session.email}</strong>. Unlock{' '}
+              <span className="text-foreground font-semibold">{course.title}</span> to watch all recorded lectures.
             </p>
 
             <div className="space-y-3">
-              <a
-                href="https://wa.me/917829449074"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3 px-4 rounded-xl bg-primary text-background font-bold text-sm hover:bg-accent transition-all flex items-center justify-center gap-2"
-              >
-                <MessageCircle size={18} />
-                <span>Contact Admin on WhatsApp</span>
-              </a>
+              {apiCheckoutEnabled && course.priceInPaise > 0 ? (
+                <RazorpayCheckoutButton
+                  courseId={course.id}
+                  courseTitle={course.title}
+                  formattedPrice={formatPriceInr(course.priceInPaise)}
+                />
+              ) : (
+                <RazorpayMePaymentBox
+                  courseTitle={course.title}
+                  formattedPrice={formatPriceInr(course.priceInPaise)}
+                  studentEmail={session.email}
+                />
+              )}
 
               <Link
                 href="/student"
-                className="w-full py-2.5 px-4 rounded-xl bg-secondary text-foreground font-semibold text-xs hover:bg-secondary/80 transition-all flex items-center justify-center"
+                className="w-full py-2.5 px-4 rounded-xl bg-secondary/50 text-muted font-semibold text-xs hover:text-foreground transition-all flex items-center justify-center"
               >
                 Return to Dashboard
               </Link>

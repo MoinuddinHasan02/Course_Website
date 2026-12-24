@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth';
 import { updateCertificate } from '@/app/actions/admin';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -6,6 +7,7 @@ import { notFound } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function EditCertificatePage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
   const id = (await params).id;
   
   const certificate = await prisma.certificate.findUnique({

@@ -1,8 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { createCourse, deleteCourse, addVideo, deleteVideo } from '@/app/actions/courses';
-import { Plus, Trash2, Video, BookOpen, Clock, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  createCourse,
+  deleteCourse,
+  addVideo,
+  deleteVideo,
+  updateCoursePrice,
+} from '@/app/actions/courses';
+import { formatPriceInr } from '@/lib/utils';
+import { Plus, Trash2, Video, BookOpen, Clock, IndianRupee } from 'lucide-react';
 
 interface VideoItem {
   id: string;
@@ -19,6 +26,8 @@ interface CourseItem {
   description: string | null;
   level: string;
   duration: string | null;
+  priceInPaise: number;
+  currency: string;
   videos: VideoItem[];
 }
 
@@ -114,6 +123,21 @@ export function CourseManager({ courses }: { courses: CourseItem[] }) {
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1">
+                Course Fee (INR ₹)
+              </label>
+              <input
+                type="number"
+                name="priceInRupees"
+                min="0"
+                step="1"
+                defaultValue="4999"
+                placeholder="e.g. 4999 (0 for manual/free)"
+                className="w-full p-2.5 rounded-lg bg-background border border-border text-xs text-foreground focus:border-primary outline-none font-mono"
+              />
+            </div>
+
             <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -157,8 +181,13 @@ export function CourseManager({ courses }: { courses: CourseItem[] }) {
                 >
                   <div className="min-w-0 pr-2">
                     <p className="text-xs truncate font-bold">{course.title}</p>
-                    <p className="text-[10px] text-muted flex items-center gap-1 mt-0.5">
-                      <Video size={10} /> {course.videos.length} videos
+                    <p className="text-[10px] text-muted flex items-center gap-2 mt-0.5">
+                      <span className="flex items-center gap-1">
+                        <Video size={10} /> {course.videos.length} videos
+                      </span>
+                      <span className="text-primary font-mono font-semibold">
+                        {formatPriceInr(course.priceInPaise)}
+                      </span>
                     </p>
                   </div>
                   <form
@@ -198,13 +227,39 @@ export function CourseManager({ courses }: { courses: CourseItem[] }) {
                   <p className="text-xs text-muted font-mono mt-0.5">/student/course/{activeCourse.slug}</p>
                 </div>
 
-                <button
-                  onClick={() => setShowAddVideo(!showAddVideo)}
-                  className="px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary font-bold text-xs hover:bg-primary/20 transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus size={14} />
-                  <span>{showAddVideo ? 'Close Form' : 'Add Video Lecture'}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <form
+                    action={updateCoursePrice}
+                    className="flex items-center gap-1.5 bg-secondary/60 border border-border rounded-lg px-2.5 py-1"
+                  >
+                    <input type="hidden" name="courseId" value={activeCourse.id} />
+                    <IndianRupee size={12} className="text-primary" />
+                    <input
+                      key={activeCourse.id + '-' + activeCourse.priceInPaise}
+                      type="number"
+                      name="priceInRupees"
+                      min="0"
+                      step="1"
+                      defaultValue={Math.round(activeCourse.priceInPaise / 100)}
+                      className="w-20 bg-transparent text-xs font-mono text-foreground outline-none"
+                      aria-label="Course Price in INR"
+                    />
+                    <button
+                      type="submit"
+                      className="text-[10px] font-bold px-2 py-1 rounded bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer"
+                    >
+                      Save Fee
+                    </button>
+                  </form>
+
+                  <button
+                    onClick={() => setShowAddVideo(!showAddVideo)}
+                    className="px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary font-bold text-xs hover:bg-primary/20 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus size={14} />
+                    <span>{showAddVideo ? 'Close Form' : 'Add Video Lecture'}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Add Video Form */}

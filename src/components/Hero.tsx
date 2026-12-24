@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChevronRight, Trophy, Target, MessageCircle, PlayCircle, ShieldCheck } from "lucide-react";
+import { ChevronRight, Trophy, Target, MessageCircle, PlayCircle } from "lucide-react";
 
 export function Hero() {
   return (
@@ -40,18 +40,13 @@ export function Hero() {
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 mb-6">
-            <motion.a 
-              href="https://forms.gle/qeDv1BP5acFm2N4j6" 
-              target="_blank"
-              rel="noopener noreferrer"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              transition={{ type: "spring", stiffness: 400, damping: 25 }}
-              className="px-8 py-4 bg-primary text-background font-black rounded-xl hover:bg-accent transition-colors flex items-center justify-center gap-2 text-base shadow-[0_4px_24px_rgba(234,179,8,0.25)] cursor-pointer"
+            <Link
+              href="/enroll"
+              className="px-8 py-4 bg-primary text-background font-black rounded-xl hover:bg-accent transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 text-base shadow-[0_4px_24px_rgba(234,179,8,0.25)] cursor-pointer"
             >
               <span>Enroll in Batch</span>
               <ChevronRight size={18} />
-            </motion.a>
+            </Link>
 
             <motion.a 
               href="https://wa.me/917829449074" 

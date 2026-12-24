@@ -137,6 +137,31 @@ export const CourseSchema = z.object({
     }),
   level: z.string().trim().max(50).default('All Levels'),
   duration: z.string().trim().max(50).optional(),
+  priceInRupees: z.coerce
+    .number()
+    .finite()
+    .min(0, { message: 'Price cannot be negative' })
+    .max(1000000, { message: 'Price exceeds maximum allowed limit' })
+    .default(0),
+});
+
+export const CreateOrderSchema = z.object({
+  courseId: z.string().trim().min(1, { message: 'Course ID is required' }).max(64),
+});
+
+export const VerifyPaymentSchema = z.object({
+  razorpay_order_id: z
+    .string()
+    .trim()
+    .regex(/^order_[A-Za-z0-9]+$/, { message: 'Invalid Razorpay order ID format' }),
+  razorpay_payment_id: z
+    .string()
+    .trim()
+    .regex(/^pay_[A-Za-z0-9]+$/, { message: 'Invalid Razorpay payment ID format' }),
+  razorpay_signature: z
+    .string()
+    .trim()
+    .regex(/^[a-fA-F0-9]{64}$/, { message: 'Invalid Razorpay signature format' }),
 });
 
 export const VideoSchema = z.object({
@@ -156,17 +181,54 @@ export const VideoSchema = z.object({
     .min(5, { message: 'Valid video URL or embed link required' })
     .max(500)
     .refine(
-      (url) =>
-        url.startsWith('https://') ||
-        url.startsWith('http://') ||
-        url.startsWith('/') ||
-        url.includes('youtube.com') ||
-        url.includes('youtu.be') ||
-        url.includes('vimeo.com') ||
-        url.includes('drive.google.com'),
-      { message: 'Video URL must be a valid secure URL (YouTube, Vimeo, Google Drive, or HTTPS direct stream)' }
+      (url) => {
+        if (url.startsWith('/') && !url.startsWith('//')) {
+          return true;
+        }
+        try {
+          const parsed = new URL(url);
+          return parsed.protocol === 'https:';
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Video URL must be a valid HTTPS URL or relative path' }
     ),
   duration: z.string().trim().max(30).optional(),
   order: z.number().int().min(0).default(0),
   isFreePreview: z.boolean().default(false),
+});
+
+export const EntityIdSchema = z
+  .string()
+  .trim()
+  .min(1, { message: 'Invalid ID' })
+  .max(64, { message: 'Invalid ID' })
+  .regex(/^[A-Za-z0-9_-]+$/, { message: 'Invalid ID format' });
+
+export const CertificateSchema = z.object({
+  studentId: z
+    .string()
+    .trim()
+    .min(2, { message: 'Student ID is required' })
+    .max(80)
+    .refine((val) => !checkPromptInjection(val).isMalicious, {
+      message: 'Invalid characters in Student ID',
+    }),
+  courseId: z
+    .string()
+    .trim()
+    .min(2, { message: 'Course ID is required' })
+    .max(80)
+    .refine((val) => !checkPromptInjection(val).isMalicious, {
+      message: 'Invalid characters in Course ID',
+    }),
+  recipientName: z
+    .string()
+    .trim()
+    .min(2, { message: 'Recipient name is required' })
+    .max(120)
+    .refine((val) => !checkPromptInjection(val).isMalicious, {
+      message: 'Invalid characters in recipient name',
+    }),
 });

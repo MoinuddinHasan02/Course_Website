@@ -1,16 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { rateLimit, RATE_LIMIT_PROFILES, getClientIp } from '@/lib/rate-limit';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import QRCode from 'qrcode';
 import fs from 'fs';
 import path from 'path';
 
+const ALLOWED_CERT_HOSTS = new Set(['aejaz.in', 'www.aejaz.in']);
+
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const clientIp = getClientIp(request.headers);
+  const rl = rateLimit(`cert_pdf:${clientIp}`, RATE_LIMIT_PROFILES.VERIFY);
+  if (!rl.success) {
+    return new NextResponse('Too many requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter) },
+    });
+  }
+
   const params = await context.params;
   const id = params.id;
 
   try {
     const rawId = decodeURIComponent(id).trim();
+    if (!rawId || rawId.length > 100) {
+      return new NextResponse('Invalid certificate ID', { status: 400 });
+    }
     let certificate = await prisma.certificate.findUnique({
       where: { id: rawId }
     }).catch(() => null);
@@ -27,9 +42,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     }
 
     // 1. Generate QR Code pointing to the verification page
-    // In production, force the domain to https://www.aejaz.in
-    const host = request.headers.get('host') || 'www.aejaz.in';
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || (host.includes('aejaz.in') ? `https://${host}` : 'https://www.aejaz.in');
+    const rawHost = (request.headers.get('host') || '').split(':')[0].toLowerCase();
+    const safeHostUrl = ALLOWED_CERT_HOSTS.has(rawHost) ? `https://${rawHost}` : 'https://www.aejaz.in';
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || safeHostUrl;
     const verifyUrl = `${baseUrl}/verify/${certificate.id}`;
     
     // High-correction QR code, 1-module margin so it sits neatly in the template's box

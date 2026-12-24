@@ -1,6 +1,10 @@
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logoutUser } from '@/app/actions/auth';
+import { RazorpayCheckoutButton } from '@/components/RazorpayCheckoutButton';
+import { RazorpayMePaymentBox } from '@/components/RazorpayMePaymentBox';
+import { isRazorpayApiConfigured } from '@/lib/razorpay';
+import { formatPriceInr } from '@/lib/utils';
 import Link from 'next/link';
 import { PlayCircle, Lock, BookOpen, Clock, ShieldCheck, LogOut, CheckCircle2 } from 'lucide-react';
 
@@ -8,6 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function StudentDashboardPage() {
   const session = await requireAuth();
+  const apiCheckoutEnabled = isRazorpayApiConfigured();
 
   // Fetch all published courses with video counts
   const courses = await prisma.course.findMany({
@@ -152,20 +157,19 @@ export default async function StudentDashboardPage() {
                         <PlayCircle size={16} />
                         <span>Enter Classroom</span>
                       </Link>
+                    ) : apiCheckoutEnabled && course.priceInPaise > 0 ? (
+                      <RazorpayCheckoutButton
+                        courseId={course.id}
+                        courseTitle={course.title}
+                        formattedPrice={formatPriceInr(course.priceInPaise)}
+                      />
                     ) : (
-                      <div className="text-center py-1">
-                        <p className="text-[11px] text-muted mb-2">
-                          Access not enabled for this student account.
-                        </p>
-                        <a
-                          href="https://wa.me/917829449074"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-primary font-bold hover:underline"
-                        >
-                          Request Access from Admin &rarr;
-                        </a>
-                      </div>
+                      <RazorpayMePaymentBox
+                        courseTitle={course.title}
+                        formattedPrice={formatPriceInr(course.priceInPaise)}
+                        studentEmail={session.email}
+                        compact
+                      />
                     )}
                   </div>
                 </div>

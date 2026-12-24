@@ -13,6 +13,14 @@ enum Role {
   STUDENT
 }
 
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
 model User {
   id           String         @id @default(cuid())
   email        String         @unique
@@ -23,22 +31,26 @@ model User {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   courseAccess CourseAccess[]
+  payments     Payment[]
 }
 
 model Course {
-  id          String         @id @default(cuid())
-  title       String
-  slug        String         @unique
-  description String?
-  level       String         @default("All Levels")
-  duration    String?
-  thumbnail   String?
-  published   Boolean        @default(true)
-  order       Int            @default(0)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  videos      Video[]
-  accesses    CourseAccess[]
+  id           String         @id @default(cuid())
+  title        String
+  slug         String         @unique
+  description  String?
+  level        String         @default("All Levels")
+  duration     String?
+  thumbnail    String?
+  priceInPaise Int            @default(0)
+  currency     String         @default("INR")
+  published    Boolean        @default(true)
+  order        Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  videos       Video[]
+  accesses     CourseAccess[]
+  payments     Payment[]
 }
 
 model Video {
@@ -79,4 +91,28 @@ model Certificate {
   certHash      String
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  userId            String
+  courseId          String
+  razorpayOrderId   String        @unique
+  razorpayPaymentId String?       @unique
+  razorpaySignature String?
+  amount            Int
+  currency          String        @default("INR")
+  status            PaymentStatus @default(CREATED)
+  receipt           String        @unique
+  verifiedVia       String?
+  failureReason     String?
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course            Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([courseId])
+  @@index([status])
 }

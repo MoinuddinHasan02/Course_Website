@@ -37,11 +37,22 @@ export default async function AdminDashboardPage() {
     orderBy: { createdAt: 'desc' },
   });
 
+  // Fetch recent Razorpay payments
+  const payments = await prisma.payment.findMany({
+    include: {
+      user: { select: { name: true, email: true } },
+      course: { select: { title: true, slug: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+  });
+
   return (
     <AdminDashboardView
       courses={courses}
       students={students}
       certificates={certificates}
+      payments={payments}
       adminEmail={session.email}
     />
   );

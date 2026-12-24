@@ -1,17 +1,29 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
-import { requireAdmin, requireAuth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth';
 import { rateLimit, RATE_LIMIT_PROFILES, getClientIp } from '@/lib/rate-limit';
 import {
   sanitizeInput,
   CourseSchema,
   VideoSchema,
   StudentCreateSchema,
+  EntityIdSchema,
 } from '@/lib/security/prompt-defense';
 import { hash } from 'bcryptjs';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+
+async function enforceAdminCourseLimit() {
+  const session = await requireAdmin();
+  const reqHeaders = await headers();
+  const clientIp = getClientIp(reqHeaders);
+
+  const rl = rateLimit(`admin_mutate:${session.userId}:${clientIp}`, RATE_LIMIT_PROFILES.MUTATION);
+  if (!rl.success) {
+    throw new Error(`Rate limit exceeded. Please wait ${rl.retryAfter}s.`);
+  }
+}
 
 // ==========================================
 // COURSE MANAGEMENT (ADMIN)
@@ -33,6 +45,7 @@ export async function createCourse(formData: FormData) {
     description: sanitizeInput(formData.get('description')),
     level: sanitizeInput(formData.get('level')) || 'All Levels',
     duration: sanitizeInput(formData.get('duration')),
+    priceInRupees: formData.get('priceInRupees') ?? 0,
   };
 
   const parsed = CourseSchema.safeParse(rawData);
@@ -48,6 +61,8 @@ export async function createCourse(formData: FormData) {
     throw new Error('A course with this URL slug already exists.');
   }
 
+  const priceInPaise = Math.round(parsed.data.priceInRupees * 100);
+
   await prisma.course.create({
     data: {
       title: parsed.data.title,
@@ -55,20 +70,58 @@ export async function createCourse(formData: FormData) {
       description: parsed.data.description,
       level: parsed.data.level,
       duration: parsed.data.duration,
+      priceInPaise,
+      currency: 'INR',
     },
   });
 
   revalidatePath('/admin');
   revalidatePath('/student');
+  revalidatePath('/enroll');
+}
+
+export async function updateCoursePrice(formData: FormData) {
+  await requireAdmin();
+  const reqHeaders = await headers();
+  const clientIp = getClientIp(reqHeaders);
+
+  const rl = rateLimit(`admin_mutate:${clientIp}`, RATE_LIMIT_PROFILES.MUTATION);
+  if (!rl.success) {
+    throw new Error(`Rate limit exceeded. Please wait ${rl.retryAfter}s.`);
+  }
+
+  const courseId = sanitizeInput(formData.get('courseId'));
+  const rawPrice = Number(formData.get('priceInRupees'));
+
+  if (!courseId || !Number.isFinite(rawPrice) || rawPrice < 0 || rawPrice > 1000000) {
+    throw new Error('Invalid course price (must be between ₹0 and ₹10,00,000).');
+  }
+
+  await prisma.course.update({
+    where: { id: courseId },
+    data: {
+      priceInPaise: Math.round(rawPrice * 100),
+      currency: 'INR',
+    },
+  });
+
+  revalidatePath('/admin');
+  revalidatePath('/student');
+  revalidatePath('/enroll');
 }
 
 export async function deleteCourse(courseId: string) {
-  await requireAdmin();
+  await enforceAdminCourseLimit();
+  const parsedId = EntityIdSchema.safeParse(courseId);
+  if (!parsedId.success) {
+    throw new Error('Invalid course ID');
+  }
   await prisma.course.delete({
-    where: { id: courseId },
+    where: { id: parsedId.data },
   });
   revalidatePath('/admin');
   revalidatePath('/student');
+  revalidatePath('/enroll');
 }
 
 // ==========================================
@@ -116,9 +169,13 @@ export async function addVideo(formData: FormData) {
 }
 
 export async function deleteVideo(videoId: string) {
-  await requireAdmin();
+  await enforceAdminCourseLimit();
+  const parsedId = EntityIdSchema.safeParse(videoId);
+  if (!parsedId.success) {
+    throw new Error('Invalid video ID');
+  }
   await prisma.video.delete({
-    where: { id: videoId },
+    where: { id: parsedId.data },
   });
   revalidatePath('/admin');
 }
@@ -171,25 +228,35 @@ export async function createStudent(formData: FormData) {
 }
 
 export async function deleteStudent(studentId: string) {
-  await requireAdmin();
-  await prisma.user.delete({
-    where: { id: studentId },
+  await enforceAdminCourseLimit();
+  const parsedId = EntityIdSchema.safeParse(studentId);
+  if (!parsedId.success) {
+    throw new Error('Invalid student ID');
+  }
+  await prisma.user.deleteMany({
+    where: { id: parsedId.data, role: 'STUDENT' },
   });
   revalidatePath('/admin');
 }
 
 export async function toggleCourseAccess(userId: string, courseId: string, grant: boolean) {
-  await requireAdmin();
+  await enforceAdminCourseLimit();
+
+  const parsedUserId = EntityIdSchema.safeParse(userId);
+  const parsedCourseId = EntityIdSchema.safeParse(courseId);
+  if (!parsedUserId.success || !parsedCourseId.success) {
+    throw new Error('Invalid user or course ID');
+  }
 
   if (grant) {
     // Upsert access
     await prisma.courseAccess.upsert({
       where: {
-        userId_courseId: { userId, courseId },
+        userId_courseId: { userId: parsedUserId.data, courseId: parsedCourseId.data },
       },
       create: {
-        userId,
-        courseId,
+        userId: parsedUserId.data,
+        courseId: parsedCourseId.data,
       },
       update: {},
     });
@@ -197,12 +264,13 @@ export async function toggleCourseAccess(userId: string, courseId: string, grant
     // Revoke access
     await prisma.courseAccess.deleteMany({
       where: {
-        userId,
-        courseId,
+        userId: parsedUserId.data,
+        courseId: parsedCourseId.data,
       },
     });
   }
 
   revalidatePath('/admin');
   revalidatePath('/student');
+  revalidatePath('/enroll');
 }

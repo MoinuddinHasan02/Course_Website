@@ -1,72 +1,27 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
-import { createSession, logout, requireAdmin } from '@/lib/auth';
+import { logout, requireAdmin } from '@/lib/auth';
 import { generateHMAC } from '@/lib/security';
 import { rateLimit, RATE_LIMIT_PROFILES, getClientIp } from '@/lib/rate-limit';
-import { sanitizeInput, checkPromptInjection } from '@/lib/security/prompt-defense';
-import { compare, hash } from 'bcryptjs';
+import {
+  sanitizeInput,
+  CertificateSchema,
+  EntityIdSchema,
+} from '@/lib/security/prompt-defense';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 
-export async function adminLogin(prevState: any, formData: FormData) {
+async function enforceAdminMutationLimit() {
+  const session = await requireAdmin();
   const reqHeaders = await headers();
   const clientIp = getClientIp(reqHeaders);
 
-  const rl = rateLimit(`admin_login:${clientIp}`, RATE_LIMIT_PROFILES.AUTH);
+  const rl = rateLimit(`cert_mutate:${session.userId}:${clientIp}`, RATE_LIMIT_PROFILES.MUTATION);
   if (!rl.success) {
-    return { error: `Too many attempts. Retry in ${rl.retryAfter}s.` };
+    throw new Error(`Rate limit exceeded. Try again in ${rl.retryAfter}s.`);
   }
-
-  const rawEmail = formData.get('email') as string;
-  const rawPassword = formData.get('password') as string;
-
-  if (!rawEmail || !rawPassword) return { error: 'Missing fields' };
-
-  if (checkPromptInjection(rawEmail).isMalicious) {
-    return { error: 'Suspicious input format detected.' };
-  }
-
-  const email = rawEmail.toLowerCase().trim();
-  const password = rawPassword;
-
-  // For the very first run, create the admin user if none exists
-  let admin = await prisma.user.findUnique({ where: { email } });
-
-  if (!admin) {
-    const userCount = await prisma.user.count();
-    if (userCount === 0) {
-      // Create first super admin
-      const hashedPassword = await hash(password, 10);
-      admin = await prisma.user.create({
-        data: {
-          email,
-          password: hashedPassword,
-          name: 'Super Admin',
-          role: 'ADMIN',
-        },
-      });
-    } else {
-      return { error: 'Invalid credentials' };
-    }
-  }
-
-  if (admin.role !== 'ADMIN') {
-    return { error: 'Unauthorized: Admin privileges required.' };
-  }
-
-  const isValid = await compare(password, admin.password);
-  if (!isValid) return { error: 'Invalid credentials' };
-
-  await createSession({
-    id: admin.id,
-    email: admin.email,
-    name: admin.name,
-    role: 'ADMIN',
-  });
-
-  redirect('/admin');
 }
 
 export async function adminLogout() {
@@ -75,23 +30,19 @@ export async function adminLogout() {
 }
 
 export async function issueCertificate(formData: FormData) {
-  await requireAdmin();
-  const reqHeaders = await headers();
-  const clientIp = getClientIp(reqHeaders);
+  await enforceAdminMutationLimit();
 
-  const rl = rateLimit(`cert_mutate:${clientIp}`, RATE_LIMIT_PROFILES.MUTATION);
-  if (!rl.success) {
-    throw new Error(`Rate limit exceeded. Try again in ${rl.retryAfter}s.`);
+  const parsed = CertificateSchema.safeParse({
+    studentId: sanitizeInput(formData.get('studentId')),
+    courseId: sanitizeInput(formData.get('courseId')),
+    recipientName: sanitizeInput(formData.get('recipientName')),
+  });
+
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || 'Invalid certificate fields');
   }
 
-  const studentId = sanitizeInput(formData.get('studentId'));
-  const courseId = sanitizeInput(formData.get('courseId'));
-  const recipientName = sanitizeInput(formData.get('recipientName'));
-
-  if (!studentId || !courseId || !recipientName) {
-    throw new Error('All fields are required');
-  }
-
+  const { studentId, courseId, recipientName } = parsed.data;
   const certHash = generateHMAC(studentId, courseId);
 
   await prisma.certificate.create({
@@ -107,30 +58,48 @@ export async function issueCertificate(formData: FormData) {
 }
 
 export async function deleteCertificate(id: string) {
-  await requireAdmin();
+  await enforceAdminMutationLimit();
+
+  const parsedId = EntityIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    throw new Error('Invalid certificate ID');
+  }
+
   await prisma.certificate.delete({
-    where: { id },
+    where: { id: parsedId.data },
   });
   revalidatePath('/admin');
 }
 
 export async function updateCertificate(id: string, formData: FormData) {
-  await requireAdmin();
+  await enforceAdminMutationLimit();
 
-  const studentId = sanitizeInput(formData.get('studentId'));
-  const courseId = sanitizeInput(formData.get('courseId'));
-  const recipientName = sanitizeInput(formData.get('recipientName'));
-  const issuedAtString = sanitizeInput(formData.get('issuedAt'));
-
-  if (!studentId || !courseId || !recipientName) {
-    throw new Error('All fields are required');
+  const parsedId = EntityIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    throw new Error('Invalid certificate ID');
   }
 
-  const certHash = generateHMAC(studentId, courseId);
+  const parsed = CertificateSchema.safeParse({
+    studentId: sanitizeInput(formData.get('studentId')),
+    courseId: sanitizeInput(formData.get('courseId')),
+    recipientName: sanitizeInput(formData.get('recipientName')),
+  });
+
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || 'Invalid certificate fields');
+  }
+
+  const issuedAtString = sanitizeInput(formData.get('issuedAt'));
   const issuedAt = issuedAtString ? new Date(issuedAtString) : new Date();
+  if (Number.isNaN(issuedAt.getTime())) {
+    throw new Error('Invalid issue date');
+  }
+
+  const { studentId, courseId, recipientName } = parsed.data;
+  const certHash = generateHMAC(studentId, courseId);
 
   await prisma.certificate.update({
-    where: { id },
+    where: { id: parsedId.data },
     data: {
       studentId,
       courseId,

@@ -25,11 +25,6 @@ export async function createSession(user: { id: string; email: string; name?: st
   });
 }
 
-// Backward-compatible alias for existing code
-export async function login(userId: string, email = 'admin@aejaz.in', role: Role = 'ADMIN') {
-  await createSession({ id: userId, email, role });
-}
-
 export async function logout() {
   const cookieStore = await cookies();
   cookieStore.set('session', '', {

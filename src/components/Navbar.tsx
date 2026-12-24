@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { MessageCircle, Menu, X, PlayCircle, ShieldCheck } from "lucide-react";
+import { Menu, X, PlayCircle, ShieldCheck } from "lucide-react";
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
 
 export function Navbar() {
@@ -76,18 +76,16 @@ export function Navbar() {
             <span>Classroom Login</span>
           </Link>
 
-          <a
-            href="https://forms.gle/qeDv1BP5acFm2N4j6"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/enroll"
             className={cn(
               "flex items-center gap-1.5 rounded-full bg-primary text-background font-bold hover:bg-accent transition-all transform hover:scale-105 active:scale-95 shadow-md shadow-primary/20",
               scrolled ? "px-3.5 py-1.5 text-xs" : "px-4 py-2 text-xs"
             )}
           >
-            <MessageCircle size={15} />
+            <ShieldCheck size={15} />
             <span>Enroll Now</span>
-          </a>
+          </Link>
         </div>
 
         {/* Mobile Navigation Toggle & Enroll Button */}
@@ -99,14 +97,12 @@ export function Navbar() {
             <PlayCircle size={13} className="text-primary" />
             <span>Login</span>
           </Link>
-          <a
-            href="https://forms.gle/qeDv1BP5acFm2N4j6"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/enroll"
             className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary text-background font-bold text-[11px] hover:bg-accent transition-all"
           >
             <span>Enroll</span>
-          </a>
+          </Link>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="text-foreground p-1.5 rounded-full hover:bg-white/10 transition-colors"

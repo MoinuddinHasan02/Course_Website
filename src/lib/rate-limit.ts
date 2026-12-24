@@ -46,6 +46,10 @@ export const RATE_LIMIT_PROFILES = {
   VERIFY: { limit: 20, windowMs: 60 * 1000 },
   /** General admin action write profile (30 requests per minute) */
   MUTATION: { limit: 30, windowMs: 60 * 1000 },
+  /** Payment order creation profile (10 requests per minute) */
+  PAYMENT_ORDER: { limit: 10, windowMs: 60 * 1000 },
+  /** Payment verification profile (20 requests per minute) */
+  PAYMENT_VERIFY: { limit: 20, windowMs: 60 * 1000 },
 } as const;
 
 /**

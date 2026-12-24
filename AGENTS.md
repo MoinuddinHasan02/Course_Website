@@ -12,6 +12,7 @@ This workspace integrates **OpenDesign** (`nexu-io/open-design`) skills, design 
   - `brandkit`: Token definitions and brand systems.
   - `shadcn-ui`: Accessible, clean Tailwind component styling.
   - `web-design-guidelines`: Web interface guidelines compliance.
+  - `vibe-security`: Security audit and proactive vulnerability prevention across auth, secrets, database access, rate limiting, payments, and deployment.
 
 ## Craft Constraints (Anti-AI-Slop)
 When creating or modifying UI components, follow `.agents/craft/`:
